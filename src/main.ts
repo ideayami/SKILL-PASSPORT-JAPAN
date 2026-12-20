@@ -8,11 +8,52 @@ const LEVELS = ['Lv.1 基礎知識がある','Lv.2 基本的な作業ができ�
 const PROOFS = ['自己申告','資料添付あり','発行元による確認','教育機関による確認','企業による確認','第三者による確認','公的情報で確認','確認期限切れ'];
 
 const SOURCES = [
-  { name: '厚生労働省 職業情報提供サイト（job tag）', url: 'https://shigoto.mhlw.go.jp/', note: '職業情報' },
-  { name: '文部科学省', url: 'https://www.mext.go.jp/', note: '教育・資格情報' },
-  { name: 'IPA', url: 'https://www.ipa.go.jp/', note: '情報処理推進機構' },
-  { name: 'e-Stat', url: 'https://www.e-stat.go.jp/', note: '公的統計' },
+  { name: '厚生労働省 職業情報提供サイト（job tag）', url: 'https://shigoto.mhlw.go.jp/', note: '職業ごとの仕事内容・必要なスキル等の職業情報を公開。2026-12-20確認' },
+  { name: '文部科学省 教員免許状に関するQ&A', url: 'https://www.mext.go.jp/a_menu/shotou/kyoin/main13_a2.htm', note: '教員免許状の取得方法・授与権者（都道府県教育委員会）を案内。2026-12-20確認' },
+  { name: 'IPA 情報処理技術者試験・デジタルスキル標準', url: 'https://www.ipa.go.jp/shiken/', note: '国家試験の試験区分と、デジタルスキル標準ver.2.0の類型・ロールを公開。2026-12-20確認' },
+  { name: '厚生労働省 技能検定制度ポータルサイト「技のとびら」', url: 'https://waza.mhlw.go.jp/kenteiseido/index.html', note: '国家検定である技能検定133職種の制度・等級・実施機関を案内。2026-12-20確認' },
+  { name: 'e-Stat', url: 'https://www.e-stat.go.jp/', note: '公的統計の総合窓口。実データページの統計は統計ダッシュボード経由で取得し出典表示。2026-12-20確認' },
 ];
+
+
+interface CategoryInfo { overview: string; confirmed: string; source: string; url: string }
+// 2026-12-20に各公式ページで確認した内容のみを記載する。資格の有無・合否は本人の登録内容であり、ここでは制度の存在と確認先を示す。
+const CATEGORY_INFO: Record<string, CategoryInfo> = {
+  'IT・情報技術': { overview: '情報システムの企画・開発・運用とIT利活用の分野。', confirmed: '情報処理技術者試験は情報処理の促進に関する法律に基づく国家試験で、ITパスポート・基本情報・応用情報など13区分があることを確認。', source: 'IPA 情報処理技術者試験', url: 'https://www.ipa.go.jp/shiken/' },
+  'AI・機械学習': { overview: 'AIの企画・実装・運用とデータ活用の分野。', confirmed: '経済産業省・IPAのデジタルスキル標準ver.2.0（2026年4月公表）でAI活用・AIガバナンス関連スキルが拡充され、データマネジメント類型が新設されたことを確認。', source: 'IPA デジタルスキル標準', url: 'https://www.ipa.go.jp/jinzai/skill-standard/dss/download.html' },
+  'プログラミング': { overview: 'ソフトウェア開発・実装の分野。', confirmed: 'デジタルスキル標準のDX推進スキル標準に「ソフトウェアエンジニア」類型があり、基本情報技術者試験・応用情報技術者試験が国家試験として実施されていることを確認。', source: 'IPA デジタルスキル標準／情報処理技術者試験', url: 'https://www.ipa.go.jp/shiken/' },
+  'クラウド・インフラ': { overview: 'クラウドサービスとITインフラの構築・運用の分野。', confirmed: '総務省が「クラウドサービス提供における情報セキュリティ対策ガイドライン」（第3版、2021年9月）を公表し、SaaS/PaaS/IaaS別の対策を示していることを確認。', source: '総務省 クラウドサービス提供における情報セキュリティ対策ガイドライン', url: 'https://www.soumu.go.jp/main_content/000771515.pdf' },
+  'サイバーセキュリティ': { overview: '情報セキュリティの確保とサイバー攻撃対策の分野。', confirmed: '情報処理安全確保支援士は国家資格で、試験合格後に登録手続きを行うことで資格保持者となること、デジタルスキル標準に「サイバーセキュリティ」類型があることを確認。', source: 'IPA 情報処理安全確保支援士試験', url: 'https://www.ipa.go.jp/shiken/' },
+  'データ分析': { overview: '統計・データ解析と意思決定支援の分野。', confirmed: 'デジタルスキル標準に「データサイエンティスト」「データマネジメント」類型があり、総務省統計局がデータサイエンス学習の公式サイトを運営していることを確認。', source: '総務省統計局 データサイエンス・オンライン講座', url: 'https://www.stat.go.jp/dss/' },
+  'デザイン': { overview: '製品・サービス・体験の設計の分野。', confirmed: 'デジタルスキル標準のDX推進スキル標準に「デザイナー」類型があり、ロールと必要なスキルが定義されていることを確認。', source: 'IPA デジタルスキル標準', url: 'https://www.ipa.go.jp/jinzai/skill-standard/dss/download.html' },
+  'マーケティング': { overview: '市場分析・販路開拓・顧客理解の分野。', confirmed: '厚生労働省の職業情報提供サイト（job tag）で職業ごとの仕事内容・必要なスキル等の職業情報が公開されていることを確認。単独の国家資格は確認できなかったため、資格名を登録する場合は発行元を併記すること。', source: '厚生労働省 職業情報提供サイト（job tag）', url: 'https://shigoto.mhlw.go.jp/' },
+  '営業': { overview: '顧客開拓・提案・交渉の分野。', confirmed: 'job tagで営業関連職種の職業情報が公開されていることを確認。単独の国家資格は確認できなかったため、実績は職務経験として登録し、自己申告と確認済みを区別すること。', source: '厚生労働省 職業情報提供サイト（job tag）', url: 'https://shigoto.mhlw.go.jp/' },
+  '経営・マネジメント': { overview: '経営戦略・組織運営・事業管理の分野。', confirmed: '中小企業診断士は中小企業支援法に基づき経済産業大臣が登録する国家資格で、中小企業の経営診断・助言を行う専門家と位置付けられていることを確認。', source: '経済産業省 デジタルスキル標準（経営人材の指針）／中小企業庁', url: 'https://www.meti.go.jp/policy/it_policy/jinzai/skill_standard/main.html' },
+  '会計・財務': { overview: '会計・監査・税務・財務管理の分野。', confirmed: '公認会計士試験は金融庁の公認会計士・監査審査会が実施し、税理士制度は国税庁が所管していることを確認。', source: '金融庁 公認会計士・監査審査会／国税庁 税理士制度', url: 'https://www.fsa.go.jp/cpaaob/' },
+  '製造・ものづくり': { overview: '機械加工・組立・品質管理など製造現場の分野。', confirmed: '技能検定は職業能力開発促進法に基づく国家検定で、機械加工など133職種（令和8年4月1日現在）があり、合格者は「技能士」と名乗れることを確認。', source: '厚生労働省 技能検定制度ポータルサイト「技のとびら」', url: 'https://waza.mhlw.go.jp/kenteiseido/index.html' },
+  '建設・土木': { overview: '土木・建築工事の施工管理と技術の分野。', confirmed: '技術検定は建設業法第27条等に基づき国土交通大臣の指定試験機関が実施し、土木・建築・電気工事など7種目があることを確認。', source: '国土交通省 技術検定 実施計画', url: 'https://www.mlit.go.jp/tochi_fudousan_kensetsugyo/const/tochi_fudousan_kensetsugyo_const_fr1_000001_00055.html' },
+  '電気・機械': { overview: '電気工事・電気設備・機械の分野。', confirmed: '電気工事士・電気主任技術者は経済産業省所管の資格制度で、技能検定にも電気・機械関連職種があることを確認。', source: '経済産業省 電気保安／厚生労働省 技能検定', url: 'https://waza.mhlw.go.jp/kenteiseido/index.html' },
+  '医療・福祉': { overview: '医療・看護・介護・福祉の専門職の分野。', confirmed: '厚生労働省「資格・試験情報」に医師・看護師・社会福祉士・介護福祉士など医療・福祉分野の国家試験が一覧掲載されていることを確認。', source: '厚生労働省 資格・試験情報', url: 'https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/' },
+  '教育': { overview: '学校教育・指導の分野。', confirmed: '日本の学校で教壇に立つには教員免許状が必要で、免許状は都道府県教育委員会が授与すること、教員資格認定試験の制度があることを確認。', source: '文部科学省 教員免許状に関するQ&A', url: 'https://www.mext.go.jp/a_menu/shotou/kyoin/main13_a2.htm' },
+  '農業': { overview: '農業経営・栽培・畜産の分野。', confirmed: '農林水産省が新規就農者育成総合対策（就農準備資金・経営開始資金等）や農業インターンシップ支援を実施していることを確認。', source: '農林水産省 人材を育成・確保', url: 'https://www.maff.go.jp/j/kobetu_ninaite/keiei_catalogue_r6may_2.pdf' },
+  '物流': { overview: '輸送・保管・配送とサプライチェーンの分野。', confirmed: 'job tagで物流関連職種の職業情報が公開され、技能検定にも物流関連職種が含まれることを確認。運転免許等の運転資格は公安委員会所管のため、登録時は発行元を併記すること。', source: '厚生労働省 職業情報提供サイト（job tag）', url: 'https://shigoto.mhlw.go.jp/' },
+  '観光・サービス': { overview: '観光案内・旅行業務・接客サービスの分野。', confirmed: '全国通訳案内士は通訳案内士法に基づく国家資格で、国家試験合格後に都道府県の登録を受け、5年ごとの研修が義務付けられていることを確認。', source: '観光庁 全国通訳案内士制度の概要', url: 'https://www.mlit.go.jp/kankocho/content/002001009.pdf' },
+  '語学': { overview: '外国語の運用・翻訳・通訳の分野。', confirmed: '全国通訳案内士試験では外国語科目が審査され、高度な外国語能力が求められることを確認。民間語学検定は発行元ごとに基準が異なるため、登録時は検定名・発行元・取得年を併記すること。', source: '観光庁 全国通訳案内士制度の概要', url: 'https://www.mlit.go.jp/kankocho/content/002001009.pdf' },
+  '研究・開発': { overview: '科学技術研究と技術開発の分野。', confirmed: '文部科学省が科学技術・学術政策を所管し、大学等の学位（博士・修士等）は学校教育法に基づく教育機関が授与することを確認。学位は授与機関名と併記すること。', source: '文部科学省', url: 'https://www.mext.go.jp/' },
+  'クリエイティブ': { overview: '映像・音楽・文章などの創作の分野。', confirmed: '文化庁が著作権制度を所管し、著作権に関する公式情報を公開していることを確認。実績は作品・発表先と併記し、他者の著作物を自分の実績として登録しないこと。', source: '文化庁 著作権', url: 'https://www.bunka.go.jp/seisaku/chosakuken/' },
+  'その他の専門分野': { overview: '上記に当てはまらない専門分野。', confirmed: '技能検定は133職種（令和8年4月1日現在）で、ファイナンシャル・プランニングなどサービス業関係も32職種含まれることを確認。該当する公的制度がない場合は自己申告として区別して登録すること。', source: '厚生労働省 技能検定制度ポータルサイト「技のとびら」', url: 'https://waza.mhlw.go.jp/kenteiseido/index.html' },
+};
+
+const PROOF_INFO: Record<string, { overview: string; confirmed: string }> = {
+  '自己申告': { overview: '本人が入力した内容で、第三者の確認を受けていない状態。', confirmed: '本システムの定義。公的認証とは区別して表示する。' },
+  '資料添付あり': { overview: '合格証書等の写しなど、根拠資料が添付されている状態。', confirmed: '本システムの定義。資格番号・証明書画像は一般公開しない。' },
+  '発行元による確認': { overview: '資格・検定の発行元（試験実施機関等）が保有を認めた状態。', confirmed: '例：技能検定の合格証書は厚生労働大臣名・都道府県知事名等で交付されることを公式ページで確認。' },
+  '教育機関による確認': { overview: '大学・専門学校等の教育機関が修了・学位を認めた状態。', confirmed: '例：教員免許状は都道府県教育委員会が授与し、学位は教育機関が授与することを公式ページで確認。' },
+  '企業による確認': { overview: '勤務先・取引先企業が職務経験・実績を認めた状態。', confirmed: '本システムの定義。企業の機密情報は登録しない。' },
+  '第三者による確認': { overview: '本人・発行元・勤務先以外の第三者が確認した状態。', confirmed: '本システムの定義。確認者と確認方法・確認日を記録する。' },
+  '公的情報で確認': { overview: '官公庁等の公的情報で制度・資格の存在が確認できる状態。', confirmed: '各スキル分類カードの出典（官公庁公式ページ）で確認した制度が該当する。本人の保有そのものを保証するものではない。' },
+  '確認期限切れ': { overview: '有効期限・更新時期を過ぎ、再確認が必要な状態。', confirmed: '例：全国通訳案内士は5年ごとの研修受講が義務付けられていることを観光庁資料で確認。' },
+};
 
 interface Entry { kind: string; title: string; category: string; level: string; proof: string }
 
@@ -64,7 +105,7 @@ function sourceCards(): HTMLElement {
     const card = el('article', 'card');
     const link = el('a', 'button secondary', '公式ページを開く');
     link.href = source.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-    card.append(el('h3', '', source.name), el('p', '', source.note), el('p', 'meta', '取得状況：公式ページへのリンク（自動連携は利用条件確認後に段階実装）'), link);
+    card.append(el('h3', '', source.name), el('p', '', source.note), el('p', 'meta', '確認状態：公式情報で確認（2026-12-20）。自動連携は利用条件確認後に段階実装'), link);
     grid.append(card);
   }
   return grid;
@@ -146,7 +187,19 @@ function renderCategories(): void {
   const grid = el('div', 'card-grid');
   for (const category of CATEGORIES) {
     const card = el('article', 'card');
-    card.append(el('h3', '', category), el('p', '', 'スキルレベルはLv.1〜Lv.5で自己評価と第三者評価を分けて管理します。'));
+    const info = CATEGORY_INFO[category];
+    card.append(el('h3', '', category));
+    if (info) {
+      const link = el('a', 'button secondary', '出典の公式ページを開く');
+      link.href = info.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      card.append(
+        el('p', '', `概要：${info.overview}`),
+        el('p', '', `確認した内容：${info.confirmed}`),
+        el('p', 'meta', `出典：${info.source}（${info.url}）／確認日：2026-12-20／確認状態：公式情報で確認`),
+        el('p', 'meta', 'スキルレベルはLv.1〜Lv.5で自己評価と第三者評価を分けて管理します。'),
+        link,
+      );
+    }
     grid.append(card);
   }
   page.append(grid);
@@ -160,7 +213,15 @@ function renderProof(): void {
   const grid = el('div', 'card-grid');
   for (const proof of PROOFS) {
     const card = el('article', 'card');
-    card.append(el('h3', '', proof), el('p', '', '確認方法と確認日を記録し、証明状態を明確に区別します。'));
+    const info = PROOF_INFO[proof];
+    card.append(el('h3', '', proof));
+    if (info) {
+      card.append(
+        el('p', '', `概要：${info.overview}`),
+        el('p', '', `確認した内容：${info.confirmed}`),
+        el('p', 'meta', '確認日：2026-12-20／確認状態：公式情報で確認（本システムの定義を含む）'),
+      );
+    }
     grid.append(card);
   }
   page.append(grid);
