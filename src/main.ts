@@ -13,6 +13,8 @@ const SOURCES = [
   { name: 'IPA 情報処理技術者試験・デジタルスキル標準', url: 'https://www.ipa.go.jp/shiken/', note: '国家試験の試験区分と、デジタルスキル標準ver.2.0の類型・ロールを公開。2026-12-20確認' },
   { name: '厚生労働省 技能検定制度ポータルサイト「技のとびら」', url: 'https://waza.mhlw.go.jp/kenteiseido/index.html', note: '国家検定である技能検定133職種の制度・等級・実施機関を案内。2026-12-20確認' },
   { name: 'e-Stat', url: 'https://www.e-stat.go.jp/', note: '公的統計の総合窓口。実データページの統計は統計ダッシュボード経由で取得し出典表示。2026-12-20確認' },
+  { name: '厚生労働省 技能検定制度について', url: 'https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/koyou_roudou/jinzaikaihatsu/ability_skill/ginoukentei/index.html', note: '技能検定職種一覧表（133職種、令和8年3月3日現在）を公開。厚生労働省ホームページのコンテンツはPDL1.0で利用可能。2026-12-20確認' },
+  { name: 'IPA 情報処理技術者試験 試験区分一覧', url: 'https://www.ipa.go.jp/shiken/kubun/list.html', note: '国家試験13区分の対象者像・知識技能水準を公開。出所明示で引用可能（IPAサイトポリシー）。2026-12-20確認' },
 ];
 
 
@@ -73,6 +75,7 @@ app.innerHTML = `
         <a href="#/passport">スキルパスポート</a>
         <a href="#/categories">スキル分類</a>
         <a href="#/proof">証明状態</a>
+        <a href="#/qualifications">資格・検定</a>
         <a href="#/data">実データ</a>
         <a href="#/sources">データソース</a>
         <a href="#/about">運用方針</a>
@@ -119,6 +122,8 @@ function renderHome(): void {
     ['デジタルスキルパスポート', 'スキル・資格・実績を登録（このブラウザ内）', '#/passport'],
     ['スキル分類一覧', '23分野の分類', '#/categories'],
     ['証明状態', '自己申告と確認済みの区別', '#/proof'],
+    ['資格・検定一覧', '技能検定133職種と情報処理技術者試験13区分（公式情報）', '#/qualifications'],
+    ['実データ', '公式統計28指標（労働・資格関連を含む）', '#/data'],
     ['データソース', '公的情報源と連携方針', '#/sources'],
     ['運用方針', 'プライバシーと無料運用', '#/about'],
   ];
@@ -329,11 +334,98 @@ async function renderData(): Promise<void> {
   draw();
 }
 
+// ---- 資格・検定一覧（公式情報） ----
+interface QualData {
+  fetchedAt: string; note: string;
+  skillTrades: { source: string; sourceUrl: string; license: string; items: Array<{ category: string; name: string }> };
+  ipaExams: { source: string; sourceUrl: string; license: string; items: Array<{ group: string; level: string; name: string; code: string }> };
+}
+
+async function renderQualifications(): Promise<void> {
+  const page = el('section', '');
+  page.append(el('h1', '', '資格・検定一覧（公式情報）'), notice(),
+    el('p', 'lead', '国家検定である技能検定の職種と、国家試験である情報処理技術者試験の区分を、公式情報に基づいて一覧表示します。本人の保有・合否を示すものではありません。'));
+  const status = el('p', '', 'データを読み込んでいます…');
+  page.append(status);
+  root.replaceChildren(page);
+  let data: QualData;
+  try {
+    const res = await fetch('data/qualifications.json');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    data = (await res.json()) as QualData;
+  } catch {
+    status.textContent = 'データの読み込みに失敗しました（未取得）。時間をおいて再読み込みしてください。';
+    return;
+  }
+  status.textContent = `取得日：${data.fetchedAt}。${data.note}`;
+  const search = el('input', 'input');
+  search.placeholder = '職種名・試験名で絞り込み';
+  search.setAttribute('aria-label', '職種名・試験名で絞り込み');
+  const catSelect = el('select', 'input');
+  catSelect.setAttribute('aria-label', '技能検定の分野を選択');
+  const allOpt = el('option', '', 'すべての分野'); allOpt.value = '';
+  catSelect.append(allOpt);
+  for (const cat of [...new Set(data.skillTrades.items.map((i) => i.category))]) {
+    const opt = el('option', '', cat); opt.value = cat; catSelect.append(opt);
+  }
+  const controls = el('div', 'row');
+  controls.append(search, catSelect);
+  const tradeMeta = el('p', 'meta');
+  const tradeWrap = el('div', 'table-wrap');
+  const ipaMeta = el('p', 'meta');
+  const ipaWrap = el('div', 'table-wrap');
+  page.append(controls,
+    el('h2', '', `技能検定職種（${data.skillTrades.items.length}職種）`), tradeMeta, tradeWrap,
+    el('h2', '', `情報処理技術者試験の区分（${data.ipaExams.items.length}区分）`), ipaMeta, ipaWrap);
+  tradeMeta.textContent = `出典：${data.skillTrades.source}（${data.skillTrades.sourceUrl}）／利用条件：${data.skillTrades.license}／確認状態：公式情報で確認（${data.fetchedAt}）。指定試験機関で実施する職種の区分は公式一覧表で確認してください。`;
+  ipaMeta.textContent = `出典：${data.ipaExams.source}（${data.ipaExams.sourceUrl}）／利用条件：${data.ipaExams.license}／確認状態：公式情報で確認（${data.fetchedAt}）。`;
+  const draw = (): void => {
+    const q = search.value.trim();
+    const cat = catSelect.value;
+    const trades = data.skillTrades.items.filter((i) => (!cat || i.category === cat) && (!q || i.name.includes(q) || i.category.includes(q)));
+    const table = el('table', 'data-table');
+    const head = el('tr', '');
+    ['分野', '技能検定職種'].forEach((h) => head.append(el('th', '', h)));
+    table.append(head);
+    for (const item of trades) {
+      const tr = el('tr', '');
+      tr.append(el('td', '', item.category), el('td', '', item.name));
+      table.append(tr);
+    }
+    if (!trades.length) {
+      const tr = el('tr', '');
+      const td = el('td', '', '該当する職種はありません。');
+      td.colSpan = 2; tr.append(td); table.append(tr);
+    }
+    tradeWrap.replaceChildren(table);
+    const exams = data.ipaExams.items.filter((i) => !q || i.name.includes(q) || i.code.toLowerCase() === q.toLowerCase());
+    const etable = el('table', 'data-table');
+    const ehead = el('tr', '');
+    ['対象', '知識・技能水準', '試験区分', '略号'].forEach((h) => ehead.append(el('th', '', h)));
+    etable.append(ehead);
+    for (const item of exams) {
+      const tr = el('tr', '');
+      tr.append(el('td', '', item.group), el('td', '', item.level), el('td', '', item.name), el('td', '', item.code));
+      etable.append(tr);
+    }
+    if (!exams.length) {
+      const tr = el('tr', '');
+      const td = el('td', '', '該当する試験区分はありません。');
+      td.colSpan = 4; tr.append(td); etable.append(tr);
+    }
+    ipaWrap.replaceChildren(etable);
+  };
+  search.addEventListener('input', draw);
+  catSelect.addEventListener('change', draw);
+  draw();
+}
+
 function route(): void {
   const hash = location.hash;
   if (hash.startsWith('#/passport')) renderPassport();
   else if (hash.startsWith('#/categories')) renderCategories();
   else if (hash.startsWith('#/proof')) renderProof();
+  else if (hash.startsWith('#/qualifications')) void renderQualifications();
   else if (hash.startsWith('#/data')) void renderData();
   else if (hash.startsWith('#/sources')) renderSources();
   else if (hash.startsWith('#/about')) renderAbout();
