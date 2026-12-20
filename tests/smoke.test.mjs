@@ -24,3 +24,12 @@ test('資格・検定データと追加統計が収録されている', () => {
   assert.ok(total >= 21000, `統計件数 ${total}`);
   assert.match(main, /資格・検定一覧/);
 });
+test('同意した項目だけの共有URL・証明シート・整理サポートがある', () => {
+  assert.match(main, /共有URLを作成する/);
+  assert.match(main, /非公開が標準/);
+  assert.match(main, /国家資格・公的資格の代わりではありません/);
+  assert.match(main, /実力を確定判定するものではなく/);
+  assert.match(main, /資格番号・証明書画像は含みません|資格番号・証明書画像は含まれていません/);
+  assert.match(main, /更新期限/);
+  assert.match(main, /学習履歴/);
+});
