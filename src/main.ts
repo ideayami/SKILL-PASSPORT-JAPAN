@@ -57,7 +57,50 @@ const PROOF_INFO: Record<string, { overview: string; confirmed: string }> = {
   '確認期限切れ': { overview: '有効期限・更新時期を過ぎ、再確認が必要な状態。', confirmed: '例：全国通訳案内士は5年ごとの研修受講が義務付けられていることを観光庁資料で確認。' },
 };
 
-interface Entry { kind: string; title: string; category: string; level: string; proof: string }
+interface Entry {
+  kind: string; title: string; category: string; level: string; proof: string;
+  // 任意項目。資格番号・証明書画像は登録・保存しない。
+  issuer?: string | undefined; date?: string | undefined; expiry?: string | undefined; note?: string | undefined;
+  // 非公開が標準。'shared' の項目だけが本人の操作で共有URL・証明シートに含まれる。
+  visibility?: 'private' | 'shared';
+}
+
+function isShared(item: Entry): boolean { return item.visibility === 'shared'; }
+
+function expiryState(item: Entry, today = new Date()): string {
+  if (!item.expiry) return '';
+  const expiry = new Date(`${item.expiry}T23:59:59`);
+  if (Number.isNaN(expiry.getTime())) return '';
+  const days = Math.ceil((expiry.getTime() - today.getTime()) / 86400000);
+  if (days < 0) return `更新期限切れ（${item.expiry}）— 再確認が必要です`;
+  if (days <= 180) return `更新期限まであと${days}日（${item.expiry}）`;
+  return `更新期限：${item.expiry}`;
+}
+
+// 共有データはURLのフラグメント（#以降）にだけ入れる。サーバーへ送信されず、
+// 共有URLを受け取った人だけが読める。含めるのは本人が「共有してよい」とした項目のみ。
+function encodeShare(items: Entry[]): string {
+  const payload = JSON.stringify({ v: 1, issuedAt: new Date().toISOString().slice(0, 10), items });
+  return btoa(unescape(encodeURIComponent(payload))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodeShare(encoded: string): { issuedAt: string; items: Entry[] } | null {
+  try {
+    const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+    const parsed = JSON.parse(decodeURIComponent(escape(atob(b64)))) as { issuedAt?: string; items?: Entry[] };
+    if (!Array.isArray(parsed.items)) return null;
+    return { issuedAt: parsed.issuedAt ?? '未確認', items: parsed.items };
+  } catch { return null; }
+}
+
+function entryLine(item: Entry): string {
+  const parts = [`${item.kind}：${item.title}`, `分野：${item.category}`, item.level, `証明状態：${item.proof}`];
+  if (item.issuer) parts.push(`発行元・実施機関：${item.issuer}`);
+  if (item.date) parts.push(`取得・修了・実施日：${item.date}`);
+  const expiry = expiryState(item);
+  if (expiry) parts.push(expiry);
+  if (item.note) parts.push(`メモ：${item.note}`);
+  return parts.join('／');
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -119,7 +162,7 @@ function renderHome(): void {
   page.append(el('h1', '', 'スキル・資格・実績を、自分のものに'), notice());
   const grid = el('div', 'card-grid');
   const cards: Array<[string, string, string]> = [
-    ['デジタルスキルパスポート', 'スキル・資格・実績を登録（このブラウザ内）', '#/passport'],
+    ['デジタルスキルパスポート', 'スキル・資格・学習履歴を登録（このブラウザ内・非公開が標準）。同意した項目だけ共有URL・証明シートにできます', '#/passport'],
     ['スキル分類一覧', '23分野の分類', '#/categories'],
     ['証明状態', '自己申告と確認済みの区別', '#/proof'],
     ['資格・検定一覧', '技能検定133職種と情報処理技術者試験13区分（公式情報）', '#/qualifications'],
@@ -138,51 +181,173 @@ function renderHome(): void {
   root.replaceChildren(page);
 }
 
+function analysisCard(items: Entry[]): HTMLElement {
+  // ルールベースの整理補助。AIによる実力の確定判定ではなく、成功も保証しない。
+  const card = el('div', 'card');
+  card.append(el('h2', '', 'スキル整理サポート（補助）'),
+    el('p', 'meta', '登録内容の件数と不足しやすい項目を機械的に数えた補助情報です。実力を確定判定するものではなく、採用・転職・合格の成功を保証しません。'));
+  if (!items.length) { card.append(el('p', '', '登録が増えると、分野・証明状態の偏りや更新期限をここで確認できます。')); return card; }
+  const byCategory = new Map<string, number>();
+  const byProof = new Map<string, number>();
+  for (const item of items) {
+    byCategory.set(item.category, (byCategory.get(item.category) ?? 0) + 1);
+    byProof.set(item.proof, (byProof.get(item.proof) ?? 0) + 1);
+  }
+  const selfDeclared = items.filter((i) => i.proof === '自己申告').length;
+  const expiring = items.filter((i) => /期限切れ|あと\d+日/.test(expiryState(i)));
+  const noDate = items.filter((i) => (i.kind === '資格' || i.kind === '学習履歴') && !i.date).length;
+  const lines = [
+    `登録 ${items.length}件（分野 ${byCategory.size}分野：${[...byCategory.entries()].map(([k, v]) => `${k} ${v}件`).join('、')}）`,
+    `証明状態：${[...byProof.entries()].map(([k, v]) => `${k} ${v}件`).join('、')}`,
+  ];
+  if (selfDeclared) lines.push(`自己申告のままの項目が${selfDeclared}件あります。発行元・教育機関・企業などによる確認が取れたら証明状態を更新してください（自己申告を公的認証のように見せる表示はしません）。`);
+  if (expiring.length) lines.push(`更新期限が近い／過ぎた項目：${expiring.map((i) => `${i.title}（${expiryState(i)}）`).join('、')}`);
+  if (noDate) lines.push(`取得・修了日が未登録の資格・学習履歴が${noDate}件あります。日付を入れると更新管理がしやすくなります。`);
+  if (!items.some((i) => i.kind === '学習履歴')) lines.push('学習履歴がまだありません。受講・修了した講座を登録すると、継続学習の記録として使えます。');
+  const list = el('ul', '');
+  for (const line of lines) list.append(el('li', '', line));
+  card.append(list);
+  return card;
+}
+
+function certificateCard(items: Entry[]): HTMLElement {
+  const shared = items.filter(isShared);
+  const card = el('div', 'card certificate');
+  card.append(el('h2', '', 'スキル証明シート（印刷用）'),
+    el('p', 'meta', `発行日：${new Date().toISOString().slice(0, 10)}／発行者：SKILL PASSPORT JAPAN（本人の登録内容に基づく）`),
+    el('p', '', 'このシートは国家資格・公的資格の代わりではありません。各項目の証明状態（自己申告／確認済みの区別）をそのまま表示します。資格番号・証明書画像は含みません。'));
+  if (!shared.length) {
+    card.append(el('p', '', '共有してよいと設定した項目がまだありません。各項目の「共有してよい」を押すと、ここに表示されます（非公開が標準です）。'));
+  } else {
+    const list = el('ul', '');
+    for (const item of shared) list.append(el('li', '', entryLine(item)));
+    card.append(list);
+  }
+  const print = el('button', 'button secondary no-print', 'このシートを印刷する');
+  print.type = 'button';
+  print.addEventListener('click', () => window.print());
+  card.append(print);
+  return card;
+}
+
 function renderPassport(): void {
   const page = el('section', '');
   page.append(el('h1', '', 'デジタルスキルパスポート'), notice(),
-    el('p', '', '登録内容はこのブラウザ内にのみ保存され、公開されません。他者の著作物や勤務先の機密情報は登録しないでください。'));
+    el('p', '', '登録内容はこのブラウザ内にのみ保存され、公開されません。他者の著作物や勤務先の機密情報は登録しないでください。資格番号・証明書画像も登録しないでください（発行元と取得日で管理します）。'));
   const key = 'skill-passport-japan:entries';
   let items = loadEntries();
-  const card = el('div', 'card');
+  const listCard = el('div', 'card');
+  const extras = el('div', '');
+  const shareCard = el('div', 'card no-print');
+  const save = () => localStorage.setItem(key, JSON.stringify(items));
   const draw = () => {
-    card.replaceChildren();
-    if (!items.length) card.append(el('p', '', '登録はまだありません。'));
+    listCard.replaceChildren(el('h2', '', `登録一覧（${items.length}件）`));
+    if (!items.length) listCard.append(el('p', '', '登録はまだありません。'));
     for (const item of items) {
       const row = el('div', 'row task-row');
+      const toggle = el('button', 'button secondary', isShared(item) ? '共有を止める（非公開に戻す）' : '共有してよい');
+      toggle.type = 'button';
+      toggle.addEventListener('click', () => {
+        item.visibility = isShared(item) ? 'private' : 'shared';
+        save(); draw();
+      });
       const del = el('button', 'button secondary', '削除');
       del.type = 'button';
       del.addEventListener('click', () => {
         if (!window.confirm(`「${item.title}」を削除しますか？`)) return;
         items = items.filter((x) => x !== item);
-        localStorage.setItem(key, JSON.stringify(items));
-        draw();
+        save(); draw();
       });
-      row.append(el('span', '', `${item.kind}：${item.title}／分野：${item.category}／${item.level}／証明状態：${item.proof}`), del);
-      card.append(row);
+      row.append(el('span', '', `${entryLine(item)}／公開範囲：${isShared(item) ? '共有可（本人の同意済み）' : '非公開'}`), toggle, del);
+      listCard.append(row);
     }
+    // 共有URL：同意した項目だけをフラグメントに入れる
+    shareCard.replaceChildren(el('h2', '', '共有URL（同意した項目だけ）'),
+      el('p', 'meta', '非公開が標準です。「共有してよい」と設定した項目だけが共有URLに含まれます。URLを受け取った人は内容を読めるため、送る相手を確認してください。共有を止める場合は各項目を非公開に戻してください（既に送ったURL自体は取り消せません）。'));
+    const shared = items.filter(isShared);
+    const make = el('button', 'button secondary', `共有URLを作成する（${shared.length}件）`);
+    make.type = 'button';
+    const out = el('input', 'input');
+    out.readOnly = true;
+    out.setAttribute('aria-label', '作成した共有URL');
+    out.placeholder = 'ここに共有URLが表示されます';
+    make.addEventListener('click', () => {
+      if (!shared.length) { out.value = ''; out.placeholder = '共有してよい項目がありません。先に項目を「共有してよい」にしてください。'; return; }
+      out.value = `${location.origin}${location.pathname}#/shared?d=${encodeShare(shared)}`;
+      out.select();
+    });
+    shareCard.append(make, out);
+    extras.replaceChildren(analysisCard(items), certificateCard(items));
   };
   draw();
-  const form = el('form', 'form');
+  const form = el('form', 'form no-print');
+  const labelled = (label: string, input: HTMLElement): HTMLElement => {
+    const wrap = el('label', 'field', label);
+    wrap.append(input);
+    return wrap;
+  };
   const kind = el('select', 'input');
   for (const k of ['スキル','資格','学習履歴','職務経験','実績・ポートフォリオ']) { const opt = el('option', '', k); opt.value = k; kind.append(opt); }
-  const title = el('input', 'input'); title.required = true; title.placeholder = 'スキル名・資格名・実績名';
+  const title = el('input', 'input'); title.required = true; title.placeholder = 'スキル名・資格名・講座名・実績名';
   const category = el('select', 'input');
   for (const c of CATEGORIES) { const opt = el('option', '', c); opt.value = c; category.append(opt); }
   const level = el('select', 'input');
   for (const l of LEVELS) { const opt = el('option', '', l); opt.value = l; level.append(opt); }
   const proof = el('select', 'input');
   for (const p of PROOFS) { const opt = el('option', '', p); opt.value = p; proof.append(opt); }
+  const issuer = el('input', 'input'); issuer.placeholder = '例：実施機関・教育機関・勤務先（任意）';
+  const date = el('input', 'input'); date.type = 'date';
+  const expiry = el('input', 'input'); expiry.type = 'date';
+  const note = el('input', 'input'); note.placeholder = '任意メモ（資格番号は書かないでください）';
+  const visibility = el('select', 'input');
+  for (const [value, label] of [['private', '非公開（標準）'], ['shared', '共有URL・証明シートに含めてよい']] as const) {
+    const opt = el('option', '', label); opt.value = value; visibility.append(opt);
+  }
   const add = el('button', 'button', '登録する'); add.type = 'submit';
-  form.append(kind, title, category, level, proof, add);
+  form.append(
+    labelled('種類', kind), labelled('名称', title), labelled('分野', category),
+    labelled('レベル（自己評価）', level), labelled('証明状態', proof),
+    labelled('発行元・実施機関（任意）', issuer), labelled('取得・修了・実施日（任意）', date),
+    labelled('更新期限（任意）', expiry), labelled('メモ（任意）', note),
+    labelled('公開範囲', visibility), add,
+  );
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    items.unshift({ kind: kind.value, title: title.value.trim(), category: category.value, level: level.value, proof: proof.value });
-    localStorage.setItem(key, JSON.stringify(items));
+    if (!title.value.trim()) return;
+    items.unshift({
+      kind: kind.value, title: title.value.trim(), category: category.value,
+      level: level.value, proof: proof.value,
+      issuer: issuer.value.trim() || undefined, date: date.value || undefined,
+      expiry: expiry.value || undefined, note: note.value.trim() || undefined,
+      visibility: visibility.value === 'shared' ? 'shared' : 'private',
+    });
+    save();
     draw();
     form.reset();
   });
-  page.append(card, form);
+  page.append(listCard, form, shareCard, extras);
+  root.replaceChildren(page);
+}
+
+function renderShared(): void {
+  const page = el('section', '');
+  page.append(el('h1', '', '共有されたスキルパスポート'), notice(),
+    el('p', '', '本人が共有に同意した項目だけを表示しています。この内容は国家資格・公的資格の証明ではなく、各項目の証明状態（自己申告／確認済みの区別）を確認してください。資格番号・証明書画像は含まれていません。'));
+  const encoded = new URLSearchParams(location.hash.split('?')[1] ?? '').get('d') ?? '';
+  const data = encoded ? decodeShare(encoded) : null;
+  if (!data || !data.items.length) {
+    page.append(el('p', '', '共有データが読み取れませんでした。URLが途中で切れていないか確認してください。'));
+  } else {
+    page.append(el('p', 'meta', `共有データ作成日：${data.issuedAt}／${data.items.length}件`));
+    const card = el('div', 'card');
+    const list = el('ul', '');
+    for (const item of data.items) list.append(el('li', '', entryLine(item)));
+    card.append(list);
+    page.append(card);
+  }
+  const back = el('a', 'button secondary', 'トップへ戻る');
+  back.href = '#/';
+  page.append(back);
   root.replaceChildren(page);
 }
 
@@ -422,7 +587,8 @@ async function renderQualifications(): Promise<void> {
 
 function route(): void {
   const hash = location.hash;
-  if (hash.startsWith('#/passport')) renderPassport();
+  if (hash.startsWith('#/shared')) renderShared();
+  else if (hash.startsWith('#/passport')) renderPassport();
   else if (hash.startsWith('#/categories')) renderCategories();
   else if (hash.startsWith('#/proof')) renderProof();
   else if (hash.startsWith('#/qualifications')) void renderQualifications();
