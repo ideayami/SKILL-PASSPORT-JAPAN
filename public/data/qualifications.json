@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-20",
+ "fetchedAt": "2026-12-21",
  "note": "資格・検定の制度情報の一覧です。本人の保有・合否を示すものではなく、資格番号や証明書画像は扱いません。受験資格・日程・手数料は各公式ページで確認してください。",
  "skillTrades": {
   "source": "厚生労働省 技能検定職種一覧表（133職種、令和8年3月3日現在）",
@@ -622,6 +622,145 @@
     "level": "高度な知識・技能",
     "name": "情報処理安全確保支援士試験",
     "code": "SC"
+   }
+  ]
+ },
+ "nationalExams": {
+  "source": "厚生労働省 資格・試験情報",
+  "sourceUrl": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/",
+  "license": "公共データ利用規約（第1.0版）PDL1.0に基づき出典表示のうえ利用（厚生労働省ホームページ利用規約で確認）",
+  "items": [
+   {
+    "name": "医師国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/ishi/"
+   },
+   {
+    "name": "医師国家試験予備試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/ishi/yobi.html"
+   },
+   {
+    "name": "歯科医師国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/shikaishi/"
+   },
+   {
+    "name": "歯科医師国家試験予備試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/shikaishi/yobi.html"
+   },
+   {
+    "name": "保健師国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/hokenshi/"
+   },
+   {
+    "name": "助産師国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/josanpu/"
+   },
+   {
+    "name": "看護師国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/kangoshi/"
+   },
+   {
+    "name": "診療放射線技師国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/shinryouhoushasengishi/"
+   },
+   {
+    "name": "臨床検査技師国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/rinshoukensagishi/"
+   },
+   {
+    "name": "理学療法士国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/rigakuryouhoushi/"
+   },
+   {
+    "name": "作業療法士国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/sagyouryouhoushi/"
+   },
+   {
+    "name": "視能訓練士国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/shinoukunrenshi/"
+   },
+   {
+    "name": "臨床工学技士国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/rinshoukougakugishi/"
+   },
+   {
+    "name": "義肢装具士国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/gishisougushi/"
+   },
+   {
+    "name": "歯科衛生士国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/shikaeiseishi/"
+   },
+   {
+    "name": "歯科技工士国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/shikagikoushi/index.html"
+   },
+   {
+    "name": "救急救命士国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/kyukyukyumeishi/"
+   },
+   {
+    "name": "あん摩マッサージ指圧師国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/anma/"
+   },
+   {
+    "name": "はり師国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/harishi/"
+   },
+   {
+    "name": "きゅう師国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/kyushi/"
+   },
+   {
+    "name": "柔道整復師国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/judouseihukushi/"
+   },
+   {
+    "name": "言語聴覚士国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/gengochoukakushi/"
+   },
+   {
+    "name": "薬剤師国家試験",
+    "url": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/yakuzaishi/"
+   },
+   {
+    "name": "管理栄養士国家試験",
+    "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000089299.html"
+   },
+   {
+    "name": "社会福祉士国家試験",
+    "url": "https://www.mhlw.go.jp/stf/newpage_75098.html"
+   },
+   {
+    "name": "介護福祉士国家試験",
+    "url": "https://www.mhlw.go.jp/stf/newpage_74538.html"
+   }
+  ]
+ },
+ "constructionExams": {
+  "source": "国土交通省 技術検定 実施計画（建設業法第27条・第27条の2に基づき国土交通大臣の指定試験機関が実施）",
+  "sourceUrl": "https://www.mlit.go.jp/tochi_fudousan_kensetsugyo/const/tochi_fudousan_kensetsugyo_const_fr1_000001_00055.html",
+  "license": "公共データ利用規約（第1.0版）PDL1.0に基づき出典表示のうえ利用",
+  "items": [
+   {
+    "name": "建設機械施工管理技術検定"
+   },
+   {
+    "name": "土木施工管理技術検定"
+   },
+   {
+    "name": "建築施工管理技術検定"
+   },
+   {
+    "name": "電気工事施工管理技術検定"
+   },
+   {
+    "name": "管工事施工管理技術検定"
+   },
+   {
+    "name": "電気通信工事施工管理技術検定"
+   },
+   {
+    "name": "造園施工管理技術検定"
    }
   ]
  }

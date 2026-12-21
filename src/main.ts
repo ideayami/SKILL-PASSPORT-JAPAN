@@ -15,6 +15,8 @@ const SOURCES = [
   { name: 'e-Stat', url: 'https://www.e-stat.go.jp/', note: '公的統計の総合窓口。実データページの統計は統計ダッシュボード経由で取得し出典表示。2026-12-20確認' },
   { name: '厚生労働省 技能検定制度について', url: 'https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/koyou_roudou/jinzaikaihatsu/ability_skill/ginoukentei/index.html', note: '技能検定職種一覧表（133職種、令和8年3月3日現在）を公開。厚生労働省ホームページのコンテンツはPDL1.0で利用可能。2026-12-20確認' },
   { name: 'IPA 情報処理技術者試験 試験区分一覧', url: 'https://www.ipa.go.jp/shiken/kubun/list.html', note: '国家試験13区分の対象者像・知識技能水準を公開。出所明示で引用可能（IPAサイトポリシー）。2026-12-20確認' },
+  { name: '厚生労働省 資格・試験情報', url: 'https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/', note: '医師・看護師・薬剤師・社会福祉士・介護福祉士など医療福祉分野の国家試験26件と公式ページを一覧掲載。2026-12-21確認' },
+  { name: '国土交通省 技術検定 実施計画', url: 'https://www.mlit.go.jp/tochi_fudousan_kensetsugyo/const/tochi_fudousan_kensetsugyo_const_fr1_000001_00055.html', note: '建設業法に基づく技術検定7種目（土木・建築・電気工事施工管理など）の実施計画を公開。2026-12-21確認' },
 ];
 
 
@@ -151,7 +153,7 @@ function sourceCards(): HTMLElement {
     const card = el('article', 'card');
     const link = el('a', 'button secondary', '公式ページを開く');
     link.href = source.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-    card.append(el('h3', '', source.name), el('p', '', source.note), el('p', 'meta', '確認状態：公式情報で確認（2026-12-20）。自動連携は利用条件確認後に段階実装'), link);
+    card.append(el('h3', '', source.name), el('p', '', source.note), el('p', 'meta', '確認状態：公式情報で確認（確認日は各カードの説明に記載）。自動連携は利用条件確認後に段階実装'), link);
     grid.append(card);
   }
   return grid;
@@ -165,7 +167,7 @@ function renderHome(): void {
     ['デジタルスキルパスポート', 'スキル・資格・学習履歴を登録（このブラウザ内・非公開が標準）。同意した項目だけ共有URL・証明シートにできます', '#/passport'],
     ['スキル分類一覧', '23分野の分類', '#/categories'],
     ['証明状態', '自己申告と確認済みの区別', '#/proof'],
-    ['資格・検定一覧', '技能検定133職種と情報処理技術者試験13区分（公式情報）', '#/qualifications'],
+    ['資格・検定一覧', '技能検定133職種・情報処理技術者試験13区分・医療福祉等の国家試験26件・建設業技術検定7種目（公式情報、計179件）', '#/qualifications'],
     ['実データ', '公式統計28指標（労働・資格関連を含む）', '#/data'],
     ['データソース', '公的情報源と連携方針', '#/sources'],
     ['運用方針', 'プライバシーと無料運用', '#/about'],
@@ -453,8 +455,10 @@ async function renderData(): Promise<void> {
   const search = el('input', 'input');
   search.placeholder = '都道府県名で絞り込み';
   search.setAttribute('aria-label', '都道府県名で絞り込み');
+  const csvButton = el('button', 'button secondary', '表示中の最新値を出典付きCSVで保存');
+  csvButton.type = 'button';
   const controls = el('div', 'row');
-  controls.append(indSelect, prefSelect, search);
+  controls.append(indSelect, prefSelect, search, csvButton);
   const meta = el('p', 'meta');
   const latestWrap = el('div', 'table-wrap');
   const seriesWrap = el('div', 'table-wrap');
@@ -496,6 +500,25 @@ async function renderData(): Promise<void> {
   indSelect.addEventListener('change', draw);
   prefSelect.addEventListener('change', draw);
   search.addEventListener('input', draw);
+  csvButton.addEventListener('click', () => {
+    const ind = data.indicators[Number(indSelect.value)] ?? data.indicators[0]!;
+    const q = search.value.trim();
+    const rows = data.prefectures.map((pref, i) => {
+      let value: number | null = null; let year: number | null = null; let prev: number | null = null; let prevYear: number | null = null;
+      (ind.rows[i] ?? []).forEach((v, j) => { if (v !== null) { prev = value; prevYear = year; value = v; year = ind.years[j] ?? null; } });
+      return { pref, value, year, prev, prevYear };
+    }).filter((r) => !q || r.pref.includes(q));
+    const esc = (v: string | number | null): string => `"${String(v ?? 'データなし').replace(/"/g, '""')}"`;
+    const lines = [`# 出典：${data.source}（${data.sourceUrl}）／取得日：${data.fetchedAt}／利用条件：${data.license}`,
+      ['都道府県', '指標', '単位', '最新値', '対象年', '前回公表値', '前回対象年', '前回との差'].map(esc).join(','),
+      ...rows.map((r) => [r.pref, ind.name, ind.unit, r.value, r.year, r.prev, r.prevYear, (r.value !== null && r.prev !== null) ? r.value - r.prev : null].map(esc).join(','))];
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `skill-passport-stats-${ind.code}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
   draw();
 }
 
@@ -504,12 +527,14 @@ interface QualData {
   fetchedAt: string; note: string;
   skillTrades: { source: string; sourceUrl: string; license: string; items: Array<{ category: string; name: string }> };
   ipaExams: { source: string; sourceUrl: string; license: string; items: Array<{ group: string; level: string; name: string; code: string }> };
+  nationalExams: { source: string; sourceUrl: string; license: string; items: Array<{ name: string; url: string }> };
+  constructionExams: { source: string; sourceUrl: string; license: string; items: Array<{ name: string }> };
 }
 
 async function renderQualifications(): Promise<void> {
   const page = el('section', '');
   page.append(el('h1', '', '資格・検定一覧（公式情報）'), notice(),
-    el('p', 'lead', '国家検定である技能検定の職種と、国家試験である情報処理技術者試験の区分を、公式情報に基づいて一覧表示します。本人の保有・合否を示すものではありません。'));
+    el('p', 'lead', '国家検定である技能検定の職種、情報処理技術者試験の区分、医療福祉等の国家試験、建設業の技術検定を、公式情報に基づいて一覧表示します（計179件）。本人の保有・合否を示すものではありません。'));
   const status = el('p', '', 'データを読み込んでいます…');
   page.append(status);
   root.replaceChildren(page);
@@ -539,11 +564,19 @@ async function renderQualifications(): Promise<void> {
   const tradeWrap = el('div', 'table-wrap');
   const ipaMeta = el('p', 'meta');
   const ipaWrap = el('div', 'table-wrap');
+  const nationalMeta = el('p', 'meta');
+  const nationalWrap = el('div', 'table-wrap');
+  const constructionMeta = el('p', 'meta');
+  const constructionWrap = el('div', 'table-wrap');
   page.append(controls,
     el('h2', '', `技能検定職種（${data.skillTrades.items.length}職種）`), tradeMeta, tradeWrap,
-    el('h2', '', `情報処理技術者試験の区分（${data.ipaExams.items.length}区分）`), ipaMeta, ipaWrap);
+    el('h2', '', `情報処理技術者試験の区分（${data.ipaExams.items.length}区分）`), ipaMeta, ipaWrap,
+    el('h2', '', `医療福祉等の国家試験（${data.nationalExams.items.length}件）`), nationalMeta, nationalWrap,
+    el('h2', '', `建設業の技術検定（${data.constructionExams.items.length}種目）`), constructionMeta, constructionWrap);
   tradeMeta.textContent = `出典：${data.skillTrades.source}（${data.skillTrades.sourceUrl}）／利用条件：${data.skillTrades.license}／確認状態：公式情報で確認（${data.fetchedAt}）。指定試験機関で実施する職種の区分は公式一覧表で確認してください。`;
   ipaMeta.textContent = `出典：${data.ipaExams.source}（${data.ipaExams.sourceUrl}）／利用条件：${data.ipaExams.license}／確認状態：公式情報で確認（${data.fetchedAt}）。`;
+  nationalMeta.textContent = `出典：${data.nationalExams.source}（${data.nationalExams.sourceUrl}）／利用条件：${data.nationalExams.license}／確認状態：公式情報で確認（${data.fetchedAt}）。受験資格・日程・手数料は各公式ページで確認してください。`;
+  constructionMeta.textContent = `出典：${data.constructionExams.source}（${data.constructionExams.sourceUrl}）／利用条件：${data.constructionExams.license}／確認状態：公式情報で確認（${data.fetchedAt}）。`;
   const draw = (): void => {
     const q = search.value.trim();
     const cat = catSelect.value;
@@ -579,6 +612,29 @@ async function renderQualifications(): Promise<void> {
       td.colSpan = 4; tr.append(td); etable.append(tr);
     }
     ipaWrap.replaceChildren(etable);
+    const nationals = data.nationalExams.items.filter((i) => !q || i.name.includes(q));
+    const ntable = el('table', 'data-table');
+    const nhead = el('tr', '');
+    ['国家試験', '公式ページ'].forEach((h) => nhead.append(el('th', '', h)));
+    ntable.append(nhead);
+    for (const item of nationals) {
+      const tr = el('tr', '');
+      const link = el('a', '', '公式ページを開く');
+      link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      const td = el('td', ''); td.append(link);
+      tr.append(el('td', '', item.name), td);
+      ntable.append(tr);
+    }
+    if (!nationals.length) { const tr = el('tr', ''); const td = el('td', '', '該当する国家試験はありません。'); td.colSpan = 2; tr.append(td); ntable.append(tr); }
+    nationalWrap.replaceChildren(ntable);
+    const constructions = data.constructionExams.items.filter((i) => !q || i.name.includes(q));
+    const ctable = el('table', 'data-table');
+    const chead = el('tr', '');
+    chead.append(el('th', '', '技術検定の種目'));
+    ctable.append(chead);
+    for (const item of constructions) { const tr = el('tr', ''); tr.append(el('td', '', item.name)); ctable.append(tr); }
+    if (!constructions.length) { const tr = el('tr', ''); tr.append(el('td', '', '該当する技術検定はありません。')); ctable.append(tr); }
+    constructionWrap.replaceChildren(ctable);
   };
   search.addEventListener('input', draw);
   catSelect.addEventListener('change', draw);

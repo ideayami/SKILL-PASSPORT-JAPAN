@@ -17,12 +17,19 @@ test('資格・検定データと追加統計が収録されている', () => {
   const qual = JSON.parse(readFileSync(new URL('../public/data/qualifications.json', import.meta.url), 'utf8'));
   assert.equal(qual.skillTrades.items.length, 133);
   assert.equal(qual.ipaExams.items.length, 13);
+  assert.equal(qual.nationalExams.items.length, 26);
+  assert.equal(qual.constructionExams.items.length, 7);
+  assert.match(qual.nationalExams.license, /PDL1\.0/);
+  assert.ok(qual.nationalExams.items.every((i) => i.url.startsWith('https://www.mhlw.go.jp/')));
   assert.match(qual.skillTrades.license, /PDL1\.0/);
   const stats = JSON.parse(readFileSync(new URL('../public/data/stats.json', import.meta.url), 'utf8'));
   assert.equal(stats.indicators.length, 28);
   const total = stats.indicators.reduce((sum, ind) => sum + ind.rows.flat().filter((v) => v !== null).length, 0);
   assert.ok(total >= 21000, `統計件数 ${total}`);
   assert.match(main, /資格・検定一覧/);
+  assert.match(main, /医療福祉等の国家試験/);
+  assert.match(main, /建設業の技術検定/);
+  assert.match(main, /出典付きCSVで保存/);
 });
 test('同意した項目だけの共有URL・証明シート・整理サポートがある', () => {
   assert.match(main, /共有URLを作成する/);
