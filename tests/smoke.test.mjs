@@ -48,3 +48,10 @@ test('編集・絞り込み・バックアップ・共有期限がある', () =>
   assert.match(main, /共有期限/);
   assert.match(main, /共有期限（\$\{data\.expiresAt\}）を過ぎているため/);
 });
+test('並び順・一括非公開・資格の下書き登録がある', () => {
+  assert.match(main, /更新期限が近い順/);
+  assert.match(main, /すべての共有を止める（一括で非公開に戻す）/);
+  assert.match(main, /パスポートに下書き登録/);
+  assert.match(main, /非公開・自己申告の下書き/);
+  assert.match(main, /保有・合否は未確認/);
+});
