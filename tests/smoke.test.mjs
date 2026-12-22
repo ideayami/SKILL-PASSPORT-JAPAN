@@ -40,3 +40,11 @@ test('同意した項目だけの共有URL・証明シート・整理サポー�
   assert.match(main, /更新期限/);
   assert.match(main, /学習履歴/);
 });
+test('編集・絞り込み・バックアップ・共有期限がある', () => {
+  assert.match(main, /登録一覧の絞り込み/);
+  assert.match(main, /更新する/);
+  assert.match(main, /JSONで書き出す/);
+  assert.match(main, /すべて非公開に戻します/);
+  assert.match(main, /共有期限/);
+  assert.match(main, /共有期限（\$\{data\.expiresAt\}）を過ぎているため/);
+});
