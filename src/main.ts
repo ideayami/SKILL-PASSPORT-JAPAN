@@ -254,8 +254,13 @@ function renderPassport(): void {
   for (const pr of ['', ...PROOFS]) {
     const opt = el('option', '', pr || 'すべての証明状態'); opt.value = pr; filterProof.append(opt);
   }
+  const sortSelect = el('select', 'input');
+  sortSelect.setAttribute('aria-label', '登録一覧の並び順');
+  for (const [value, label] of [['default', '並び順：登録順'], ['expiry', '並び順：更新期限が近い順'], ['date', '並び順：取得・修了日が新しい順'], ['title', '並び順：名称順']] as const) {
+    const opt = el('option', '', label); opt.value = value; sortSelect.append(opt);
+  }
   const filterRow = el('div', 'row');
-  filterRow.append(filterSearch, filterKind, filterProof);
+  filterRow.append(filterSearch, filterKind, filterProof, sortSelect);
   filterCard.append(el('h2', '', '登録一覧の絞り込み'), filterRow);
   let editing: Entry | null = null;
   let fillForm: ((item: Entry) => void) | null = null;
@@ -264,7 +269,12 @@ function renderPassport(): void {
   const save = () => localStorage.setItem(key, JSON.stringify(items));
   const draw = () => {
     const q = filterSearch.value.trim();
-    const visible = items.filter((i) =>
+    const visible = [...items].sort((a, b) => {
+      if (sortSelect.value === 'expiry') return (a.expiry ?? '9999-12-31').localeCompare(b.expiry ?? '9999-12-31');
+      if (sortSelect.value === 'date') return (b.date ?? '').localeCompare(a.date ?? '');
+      if (sortSelect.value === 'title') return a.title.localeCompare(b.title, 'ja');
+      return 0;
+    }).filter((i) =>
       (!filterKind.value || i.kind === filterKind.value) &&
       (!filterProof.value || i.proof === filterProof.value) &&
       (!q || `${i.title} ${i.issuer ?? ''} ${i.note ?? ''} ${i.category}`.includes(q)));
@@ -314,8 +324,16 @@ function renderPassport(): void {
       out.value = `${location.origin}${location.pathname}#/shared?d=${encodeShare(shared, Number(expirySelect.value))}`;
       out.select();
     });
+    const unshareAll = el('button', 'button secondary', 'すべての共有を止める（一括で非公開に戻す）');
+    unshareAll.type = 'button';
+    unshareAll.disabled = !shared.length;
+    unshareAll.addEventListener('click', () => {
+      if (!window.confirm(`共有中の${shared.length}件をすべて非公開に戻しますか？（既に送った共有URL自体は取り消せません）`)) return;
+      for (const item of items) item.visibility = 'private';
+      save(); draw();
+    });
     const shareRow = el('div', 'row');
-    shareRow.append(expirySelect, make);
+    shareRow.append(expirySelect, make, unshareAll);
     shareCard.append(shareRow, out,
       el('p', 'meta', '共有期限を過ぎたURLは、開いても内容を表示しません。ただしURL自体を複製された場合の完全な無効化ではないため、送る相手と期限を確認してください。'));
     extras.replaceChildren(analysisCard(items), certificateCard(items));
@@ -384,6 +402,7 @@ function renderPassport(): void {
   filterSearch.addEventListener('input', draw);
   filterKind.addEventListener('change', draw);
   filterProof.addEventListener('change', draw);
+  sortSelect.addEventListener('change', draw);
   const backupCard = el('div', 'card no-print');
   backupCard.append(el('h2', '', 'バックアップ（JSON）'),
     el('p', 'meta', '登録内容はこのブラウザ内にのみ保存されるため、端末変更やブラウザデータ削除に備えてJSONで書き出せます。ファイルには登録内容がそのまま入るため、保管場所に注意してください。資格番号・証明書画像は含みません。読み込みは既存の登録へ追加し、同じ種類・名称・取得日の重複は取り込みません。取り込んだ項目は安全のためすべて非公開に戻します。'));
@@ -644,6 +663,19 @@ interface QualData {
   constructionExams: { source: string; sourceUrl: string; license: string; items: Array<{ name: string }> };
 }
 
+function draftQualification(name: string, issuer: string): string {
+  const key = 'skill-passport-japan:entries';
+  const items = loadEntries();
+  if (items.some((i) => i.kind === '資格' && i.title === name)) return `「${name}」は既にパスポートに登録されています。`;
+  items.unshift({
+    kind: '資格', title: name, category: 'その他の専門分野', level: LEVELS[0]!, proof: '自己申告',
+    issuer, note: '公式一覧から下書き登録。保有・合否は未確認のため、取得日と証明状態を本人が確認して更新してください。',
+    visibility: 'private',
+  });
+  localStorage.setItem(key, JSON.stringify(items));
+  return `「${name}」を非公開・自己申告の下書きとしてパスポートに登録しました。スキルパスポートで取得日・分野・証明状態を確認してください。`;
+}
+
 async function renderQualifications(): Promise<void> {
   const page = el('section', '');
   page.append(el('h1', '', '資格・検定一覧（公式情報）'), notice(),
@@ -673,6 +705,13 @@ async function renderQualifications(): Promise<void> {
   }
   const controls = el('div', 'row');
   controls.append(search, catSelect);
+  const draftStatus = el('p', 'meta', '各行の「パスポートに下書き登録」を押すと、非公開・自己申告の下書きとして登録されます（保有・合否を証明するものではありません）。');
+  const draftButton = (name: string, issuer: string): HTMLButtonElement => {
+    const button = el('button', 'button secondary', 'パスポートに下書き登録');
+    button.type = 'button';
+    button.addEventListener('click', () => { draftStatus.textContent = draftQualification(name, issuer); });
+    return button;
+  };
   const tradeMeta = el('p', 'meta');
   const tradeWrap = el('div', 'table-wrap');
   const ipaMeta = el('p', 'meta');
@@ -681,7 +720,7 @@ async function renderQualifications(): Promise<void> {
   const nationalWrap = el('div', 'table-wrap');
   const constructionMeta = el('p', 'meta');
   const constructionWrap = el('div', 'table-wrap');
-  page.append(controls,
+  page.append(controls, draftStatus,
     el('h2', '', `技能検定職種（${data.skillTrades.items.length}職種）`), tradeMeta, tradeWrap,
     el('h2', '', `情報処理技術者試験の区分（${data.ipaExams.items.length}区分）`), ipaMeta, ipaWrap,
     el('h2', '', `医療福祉等の国家試験（${data.nationalExams.items.length}件）`), nationalMeta, nationalWrap,
@@ -696,57 +735,60 @@ async function renderQualifications(): Promise<void> {
     const trades = data.skillTrades.items.filter((i) => (!cat || i.category === cat) && (!q || i.name.includes(q) || i.category.includes(q)));
     const table = el('table', 'data-table');
     const head = el('tr', '');
-    ['分野', '技能検定職種'].forEach((h) => head.append(el('th', '', h)));
+    ['分野', '技能検定職種', 'パスポート'].forEach((h) => head.append(el('th', '', h)));
     table.append(head);
     for (const item of trades) {
       const tr = el('tr', '');
-      tr.append(el('td', '', item.category), el('td', '', item.name));
+      const td = el('td', ''); td.append(draftButton(`${item.name}（技能検定）`, '厚生労働省 技能検定'));
+      tr.append(el('td', '', item.category), el('td', '', item.name), td);
       table.append(tr);
     }
     if (!trades.length) {
       const tr = el('tr', '');
       const td = el('td', '', '該当する職種はありません。');
-      td.colSpan = 2; tr.append(td); table.append(tr);
+      td.colSpan = 3; tr.append(td); table.append(tr);
     }
     tradeWrap.replaceChildren(table);
     const exams = data.ipaExams.items.filter((i) => !q || i.name.includes(q) || i.code.toLowerCase() === q.toLowerCase());
     const etable = el('table', 'data-table');
     const ehead = el('tr', '');
-    ['対象', '知識・技能水準', '試験区分', '略号'].forEach((h) => ehead.append(el('th', '', h)));
+    ['対象', '知識・技能水準', '試験区分', '略号', 'パスポート'].forEach((h) => ehead.append(el('th', '', h)));
     etable.append(ehead);
     for (const item of exams) {
       const tr = el('tr', '');
-      tr.append(el('td', '', item.group), el('td', '', item.level), el('td', '', item.name), el('td', '', item.code));
+      const td = el('td', ''); td.append(draftButton(item.name, 'IPA 情報処理技術者試験'));
+      tr.append(el('td', '', item.group), el('td', '', item.level), el('td', '', item.name), el('td', '', item.code), td);
       etable.append(tr);
     }
     if (!exams.length) {
       const tr = el('tr', '');
       const td = el('td', '', '該当する試験区分はありません。');
-      td.colSpan = 4; tr.append(td); etable.append(tr);
+      td.colSpan = 5; tr.append(td); etable.append(tr);
     }
     ipaWrap.replaceChildren(etable);
     const nationals = data.nationalExams.items.filter((i) => !q || i.name.includes(q));
     const ntable = el('table', 'data-table');
     const nhead = el('tr', '');
-    ['国家試験', '公式ページ'].forEach((h) => nhead.append(el('th', '', h)));
+    ['国家試験', '公式ページ', 'パスポート'].forEach((h) => nhead.append(el('th', '', h)));
     ntable.append(nhead);
     for (const item of nationals) {
       const tr = el('tr', '');
       const link = el('a', '', '公式ページを開く');
       link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
       const td = el('td', ''); td.append(link);
-      tr.append(el('td', '', item.name), td);
+      const draftTd = el('td', ''); draftTd.append(draftButton(item.name, '厚生労働省 資格・試験情報'));
+      tr.append(el('td', '', item.name), td, draftTd);
       ntable.append(tr);
     }
-    if (!nationals.length) { const tr = el('tr', ''); const td = el('td', '', '該当する国家試験はありません。'); td.colSpan = 2; tr.append(td); ntable.append(tr); }
+    if (!nationals.length) { const tr = el('tr', ''); const td = el('td', '', '該当する国家試験はありません。'); td.colSpan = 3; tr.append(td); ntable.append(tr); }
     nationalWrap.replaceChildren(ntable);
     const constructions = data.constructionExams.items.filter((i) => !q || i.name.includes(q));
     const ctable = el('table', 'data-table');
     const chead = el('tr', '');
-    chead.append(el('th', '', '技術検定の種目'));
+    chead.append(el('th', '', '技術検定の種目'), el('th', '', 'パスポート'));
     ctable.append(chead);
-    for (const item of constructions) { const tr = el('tr', ''); tr.append(el('td', '', item.name)); ctable.append(tr); }
-    if (!constructions.length) { const tr = el('tr', ''); tr.append(el('td', '', '該当する技術検定はありません。')); ctable.append(tr); }
+    for (const item of constructions) { const tr = el('tr', ''); const td = el('td', ''); td.append(draftButton(item.name, '国土交通省 技術検定')); tr.append(el('td', '', item.name), td); ctable.append(tr); }
+    if (!constructions.length) { const tr = el('tr', ''); const td = el('td', '', '該当する技術検定はありません。'); td.colSpan = 2; tr.append(td); ctable.append(tr); }
     constructionWrap.replaceChildren(ctable);
   };
   search.addEventListener('input', draw);
